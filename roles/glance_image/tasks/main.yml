@@ -208,15 +208,19 @@
       Expected exactly one project matching {{ glance_image_owner }} for
       Glance image ownership reconciliation.
 
-- name: Reconcile image ownership and visibility
+- name: Reconcile image properties and access policy
   run_once: true
   when: >-
     glance_image_owner is defined
     or glance_image_is_public is defined
+    or (glance_image_properties | default({}) | length > 0)
   vars:
-    _glance_image_access_attributes: >-
+    _glance_image_requested_properties: >-
+      {{ glance_image_properties | default({}) }}
+    _glance_image_managed_attributes: >-
       {{
-        {'id': _glance_image_managed_id}
+        _glance_image_requested_properties
+        | combine({'id': _glance_image_managed_id})
         | combine(
             {'owner': _glance_image_owner_project.projects[0].id}
             if glance_image_owner is defined else {}
@@ -230,13 +234,19 @@
     cloud: "{{ glance_image_cloud }}"
     service: image
     type: image
-    attributes: "{{ _glance_image_access_attributes }}"
+    attributes: "{{ _glance_image_managed_attributes }}"
     updateable_attributes: >-
       {{
-        (['owner'] if glance_image_owner is defined else [])
+        (
+          _glance_image_requested_properties
+          | dict2items
+          | map(attribute='key')
+          | list
+        )
+        + (['owner'] if glance_image_owner is defined else [])
         + (['visibility'] if glance_image_is_public is defined else [])
       }}
   retries: "{{ glance_image_retries }}"
   delay: 5
-  register: _glance_image_access_result
-  until: _glance_image_access_result is not failed
+  register: _glance_image_reconcile_result
+  until: _glance_image_reconcile_result is not failed
