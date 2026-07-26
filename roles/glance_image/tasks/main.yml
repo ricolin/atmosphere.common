@@ -188,6 +188,12 @@
         if _glance_image_needs_upload
         else _glance_image_existing.id
       }}
+    _glance_image_managed_visibility: >-
+      {{
+        (_glance_image_upload_result.image.visibility | default('private'))
+        if _glance_image_needs_upload
+        else (_glance_image_existing.visibility | default('private'))
+      }}
 
 - name: Resolve the requested image owner project
   run_once: true
@@ -259,7 +265,7 @@
     is_public: >-
       {{
         glance_image_is_public
-        | default(_glance_image_existing.visibility == 'public')
+        | default(_glance_image_managed_visibility == 'public')
       }}
     properties: "{{ glance_image_properties }}"
   retries: "{{ glance_image_retries }}"
